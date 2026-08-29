@@ -1,0 +1,2 @@
+# Prime Golf HTML App
+Upload these files to GitHub Pages. The app connects to your existing Supabase `products`, `stock`, and `stock_movements` tables. It is mobile-first and installable as a PWA. The browser uses the Supabase publishable key only; never put a service-role/secret key in the browser.
