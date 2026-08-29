@@ -1,17 +1,202 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111"><link rel="manifest" href="manifest.json"><title>Prime Golf</title><style>
-*{box-sizing:border-box}body{margin:0;background:#101112;color:#f5f5f5;font:15px system-ui,-apple-system,sans-serif}.app{max-width:900px;margin:auto;padding-bottom:70px}header{position:sticky;top:0;z-index:5;background:#101112ee;border-bottom:1px solid #303238;padding:15px}.top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:22px;font-weight:800}.sub,.meta{color:#9da2a8;font-size:12px}.tabs{display:flex;gap:7px;margin-top:12px}.tab{flex:1;padding:10px;border:1px solid #303238;border-radius:10px;background:#1a1c1f;color:white}.active{background:white;color:#111}.main{padding:15px}.search,input{width:100%;padding:12px;border-radius:10px;border:1px solid #303238;background:#1a1c1f;color:white}.product{border:1px solid #303238;background:#191b1e;border-radius:16px;overflow:hidden;margin:12px 0}.photo,.noimg{width:100%;height:210px;object-fit:cover;background:#25282c}.noimg{display:grid;place-items:center;color:#999}.body{padding:13px}.head{display:flex;justify-content:space-between;gap:10px}.name{font-size:18px;font-weight:750}.price{font-weight:700}.sizes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:13px}.size{padding:9px;background:#23262a;border:1px solid #34383e;border-radius:11px}.st{display:flex;justify-content:space-between;margin-bottom:7px}.ctrl{display:grid;grid-template-columns:42px 1fr 42px;gap:6px}.ctrl button{border:0;border-radius:9px;height:38px;font-size:20px}.minus{background:#34383e;color:white}.plus{background:#4c98f5;color:white}.center{display:grid;place-items:center;font-weight:700;border:1px solid #34383e;border-radius:9px}.panel{background:#191b1e;border:1px solid #303238;border-radius:14px;padding:15px;margin-top:12px}.movement{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #303238}.green{color:#59d88b}.red{color:#ff7272}.form{display:grid;gap:9px}.primary{border:0;border-radius:10px;padding:12px;background:#4c98f5;color:white;font-weight:700}.hidden{display:none}.status{color:#9da2a8;font-size:12px;margin:10px 0}@media(min-width:700px){.products{display:grid;grid-template-columns:1fr 1fr;gap:14px}.product{margin:0}.sizes{grid-template-columns:repeat(3,1fr)}}
-</style></head><body><div class="app"><header><div class="top"><div><div class="brand">Prime Golf</div><div class="sub" id="conn">Connecting…</div></div><button class="tab" id="refresh">↻</button></div><div class="tabs"><button class="tab active" data-t="cat">Catalogue</button><button class="tab" data-t="mov">Movements</button><button class="tab" data-t="prod">Products</button></div></header><main class="main">
-<section id="cat"><input class="search" id="search" placeholder="Search product, brand…"><div class="status" id="status"></div><div class="products" id="products"></div></section>
-<section id="mov" class="hidden"><div class="panel"><h2>Stock movements</h2><div id="moves"></div></div></section>
-<section id="prod" class="hidden"><div class="panel"><h2>Add product</h2><form class="form" id="form"><input id="id" placeholder="Product ID (e.g. P006)" required><input id="name" placeholder="Product name" required><input id="brand" placeholder="Brand"><input id="type" placeholder="Product type"><input id="price" type="number" step=".01" placeholder="Price" value="0"><input id="image" placeholder="Image URL"><button class="primary">Add product</button></form></div></section>
-</main></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const URL="https://ylvltnpwohpmxhcmvltm.supabase.co",KEY="sb_publishable_NuCL3GTsYTBGACWqw84PEg_B5iMMFnr",db=supabase.createClient(URL,KEY),S=["S","M","L","XL","2XL","3XL"];let P=[],ST=[],M=[];
-const $=x=>document.getElementById(x),esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),money=x=>new Intl.NumberFormat("en-MY",{style:"currency",currency:"MYR"}).format(Number(x)||0);
-async function load(){try{$("status").textContent="Loading…";let[p,s,m]=await Promise.all([db.from("products").select("*").eq("active",true).order("name"),db.from("stock").select("*"),db.from("stock_movements").select("*").order("created_at",{ascending:false}).limit(100)]);if(p.error)throw p.error;if(s.error)throw s.error;if(m.error)throw m.error;P=p.data||[];ST=s.data||[];M=m.data||[];$("conn").textContent="Connected • Supabase";$("status").textContent=`${P.length} products • ${ST.length} stock lines`;render();moves()}catch(e){$("conn").textContent="Connection error";$("status").textContent=e.message}}
-function row(pid,sz){return ST.find(x=>x.product_id===pid&&x.size===sz)}
-function render(){let q=$("search").value.toLowerCase(),list=P.filter(p=>(p.name+" "+(p.brand||"")+" "+(p.product_type||"")).toLowerCase().includes(q));$("products").innerHTML=list.map(p=>`<article class="product">${p.image_url?`<img class="photo" src="${esc(p.image_url)}">`:`<div class="noimg">No product image</div>`}<div class="body"><div class="head"><div><div class="name">${esc(p.name)}</div><div class="meta">${esc(p.brand||"")} ${p.product_type?"• "+esc(p.product_type):""}</div></div><div class="price">${money(p.price)}</div></div><div class="sizes">${S.map(z=>{let r=row(p.id,z),q=r?+r.quantity:0;return `<div class="size"><div class="st"><b>${z}</b><span class="meta">Qty ${q}</span></div><div class="ctrl"><button class="minus" ${q<=0?"disabled":""} onclick="change('${esc(p.id)}','${z}',-1)">−</button><div class="center">${q}</div><button class="plus" onclick="change('${esc(p.id)}','${z}',1)">+</button></div></div>`}).join("")}</div></div></article>`).join("")||'<div class="status">No products found.</div>'}
-async function change(pid,z,d){let r=row(pid,z);if(!r){if(d<0)return;let id=pid+"-"+z,a=await db.from("stock").insert({stock_id:id,product_id:pid,size:z,quantity:1}).select().single();if(a.error)return alert(a.error.message);ST.push(a.data);await db.from("stock_movements").insert({stock_id:id,change:1})}else{let n=Math.max(0,+r.quantity+d),a=await db.from("stock").update({quantity:n}).eq("stock_id",r.stock_id);if(a.error)return alert(a.error.message);r.quantity=n;await db.from("stock_movements").insert({stock_id:r.stock_id,change:d})}render();moves()}
-function moves(){let by=Object.fromEntries(ST.map(x=>[x.stock_id,x]));$("moves").innerHTML=M.map(x=>{let s=by[x.stock_id],p=s&&P.find(y=>y.id===s.product_id);return `<div class="movement"><div><b>${esc(p?.name||"Unknown")}</b><div class="meta">${esc(s?.size||"")} • ${new Date(x.created_at).toLocaleString()}</div></div><b class="${x.change>0?"green":"red"}">${x.change>0?"+":""}${x.change}</b></div>`}).join("")||'<div class="status">No movements yet.</div>'}
-document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");["cat","mov","prod"].forEach(x=>$(x).classList.toggle("hidden",x!==b.dataset.t))});$("search").oninput=render;$("refresh").onclick=load;
-$("form").onsubmit=async e=>{e.preventDefault();let r=await db.from("products").insert({id:$("id").value.trim(),name:$("name").value.trim(),brand:$("brand").value.trim()||null,product_type:$("type").value.trim()||null,price:+$("price").value||0,image_url:$("image").value.trim()||null,active:true});if(r.error)return alert(r.error.message);e.target.reset();await load();document.querySelector('[data-t="cat"]').click()};if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");load();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>Prime Golf</title>
+<style>
+:root{--bg:#0b0d10;--card:#14171c;--card2:#1b1f25;--text:#f4f6f8;--muted:#9299a3;--line:#2a2f37;--accent:#3b82f6;--danger:#ef4444;--ok:#22c55e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}.wrap{max-width:1100px;margin:auto;padding:22px}
+header{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:18px}
+.brand{font-size:28px;font-weight:800}.status{font-size:13px;color:var(--muted);margin-top:3px}.status.ok{color:var(--ok)}.status.bad{color:var(--danger)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}.tab{border:1px solid var(--line);background:var(--card);color:white;border-radius:10px;padding:12px;font-weight:700}.tab.active{background:white;color:#111}
+.search{width:100%;padding:13px 15px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:white;outline:none;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px}
+.product-img{height:190px;border-radius:10px;background:#20242b;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:12px}
+.product-img img{width:100%;height:100%;object-fit:contain}.placeholder{color:#626975;font-size:42px;font-weight:800}
+.title{font-size:18px;font-weight:800}.meta{color:var(--muted);font-size:13px;margin-top:4px}.price{font-size:18px;font-weight:800;margin-top:8px}
+.sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.size{background:var(--card2);border-radius:8px;padding:8px;text-align:center;font-size:13px}.qty{font-size:18px;font-weight:800;display:block}
+.row{display:flex;gap:8px;align-items:center}.between{justify-content:space-between}
+.btn{border:1px solid var(--line);background:var(--card2);color:white;border-radius:9px;padding:10px 13px;font-weight:700}.btn.primary{background:var(--accent);border-color:var(--accent)}.btn.danger{background:transparent;color:#ff7a7a;border-color:#633238}
+.actions{display:flex;gap:8px;margin-top:12px}.actions .btn{flex:1}
+.section{margin-top:18px}.empty{text-align:center;color:var(--muted);padding:45px 10px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);font-weight:600}
+.modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.show{display:flex}.modalbox{width:min(520px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,select{width:100%;background:#0e1115;color:white;border:1px solid var(--line);border-radius:9px;padding:11px;outline:none}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:25px;transform:translateX(-50%);background:#fff;color:#111;padding:12px 18px;border-radius:10px;display:none;z-index:20;font-weight:700}
+@media(max-width:600px){.wrap{padding:15px}.brand{font-size:24px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}table{font-size:12px}th,td{padding:9px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><div class="brand">Prime Golf</div><div id="status" class="status">Connecting...</div></div>
+  <button class="btn primary" onclick="openProductModal()">+ Product</button>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="catalogue" onclick="showTab('catalogue')">Catalogue</button>
+  <button class="tab" data-tab="movements" onclick="showTab('movements')">Movements</button>
+  <button class="tab" data-tab="products" onclick="showTab('products')">Products</button>
+</div>
+
+<section id="catalogue">
+  <input id="search" class="search" placeholder="Search product, brand..." oninput="renderCatalogue()">
+  <div id="catalogueGrid" class="grid"></div>
+</section>
+
+<section id="movements" hidden>
+  <div class="row between section"><h2>Stock Movements</h2><button class="btn" onclick="loadAll()">↻ Refresh</button></div>
+  <div id="movementTable"></div>
+</section>
+
+<section id="products" hidden>
+  <div class="row between section"><h2>Products</h2><button class="btn primary" onclick="openProductModal()">+ Add Product</button></div>
+  <div id="productTable"></div>
+</section>
+</div>
+
+<div id="modal" class="modal">
+<div class="modalbox">
+  <h2 id="modalTitle">Add Product</h2>
+  <form onsubmit="saveProduct(event)">
+    <label>Product ID</label><input id="pId" required placeholder="e.g. PG001">
+    <label>Product name</label><input id="pName" required placeholder="e.g. Prime Golf Polo">
+    <div class="formgrid">
+      <div><label>Brand</label><input id="pBrand" placeholder="Prime Golf"></div>
+      <div><label>Product type</label><input id="pType" placeholder="Golf Shirt"></div>
+    </div>
+    <div class="formgrid">
+      <div><label>Price (RM)</label><input id="pPrice" type="number" step="0.01" value="0"></div>
+      <div><label>Image URL</label><input id="pImage" placeholder="https://..."></div>
+    </div>
+    <div class="modal-actions"><button type="button" class="btn" onclick="closeModal()">Cancel</button><button class="btn primary">Save</button></div>
+  </form>
+</div>
+</div>
+
+<div id="stockModal" class="modal">
+<div class="modalbox">
+  <h2 id="stockTitle">Add Stock</h2>
+  <div class="meta" id="stockProduct"></div>
+  <label>Size</label><select id="sSize"><option>S</option><option>M</option><option>L</option><option>XL</option><option>2XL</option><option>3XL</option></select>
+  <label>Quantity to add</label><input id="sQty" type="number" min="1" value="1">
+  <div class="modal-actions"><button class="btn" onclick="closeStockModal()">Cancel</button><button class="btn primary" onclick="addStock()">Add Stock</button></div>
+</div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const SUPABASE_URL="https://ylvltnpwohpmxhcmvltm.supabase.co";
+const SUPABASE_KEY="sb_publishable_NuCL3GTsYTBGACWqw84PEg_B5iMMFnr";
+const API=SUPABASE_URL+"/rest/v1";
+let products=[],stock=[],movements=[],stockTarget=null;
+
+async function api(path,opts={}){
+  const headers={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json",...opts.headers};
+  const res=await fetch(API+path,{...opts,headers});
+  if(!res.ok){let t=await res.text();throw new Error(t||("HTTP "+res.status))}
+  if(res.status===204)return null;
+  return res.json();
+}
+async function loadAll(){
+  setStatus("Connecting...", "");
+  try{
+    [products,stock,movements]=await Promise.all([
+      api("/products?select=*&active=eq.true&order=name"),
+      api("/stock?select=*&order=product_id,size"),
+      api("/stock_movements?select=*&order=created_at.desc")
+    ]);
+    setStatus("Connected","ok");renderAll();
+  }catch(e){console.error(e);setStatus("Connection error","bad");toast("Supabase connection failed")}
+}
+function setStatus(t,c){const e=document.getElementById("status");e.textContent=t;e.className="status "+c}
+function renderAll(){renderCatalogue();renderProducts();renderMovements()}
+function renderCatalogue(){
+ const q=document.getElementById("search").value.toLowerCase().trim();
+ const list=products.filter(p=>[p.name,p.brand,p.product_type,p.id].join(" ").toLowerCase().includes(q));
+ const el=document.getElementById("catalogueGrid");
+ if(!list.length){el.innerHTML='<div class="empty">No products found.</div>';return}
+ el.innerHTML=list.map(p=>{
+   const rows=stock.filter(s=>s.product_id===p.id);
+   return `<div class="card">
+    <div class="product-img">${p.image_url?`<img src="${esc(p.image_url)}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">`:''}<div class="placeholder" ${p.image_url?'style="display:none"':''}>PG</div></div>
+    <div class="title">${esc(p.name)}</div><div class="meta">${esc(p.brand||"")} ${p.product_type?"• "+esc(p.product_type):""}</div>
+    <div class="price">RM ${Number(p.price||0).toFixed(2)}</div>
+    <div class="sizes">${rows.length?rows.map(s=>`<div class="size"><span class="qty">${Number(s.quantity)||0}</span>${esc(s.size)}</div>`).join(""):'<div class="meta">No stock records</div>'}</div>
+    <div class="actions"><button class="btn primary" onclick="openStockModal('${escAttr(p.id)}')">+ Stock</button></div>
+   </div>`
+ }).join("")
+}
+function renderProducts(){
+ const el=document.getElementById("productTable");
+ if(!products.length){el.innerHTML='<div class="empty">No products yet. Add your first product.</div>';return}
+ el.innerHTML=`<table><thead><tr><th>Product</th><th>Brand</th><th>Type</th><th>Price</th><th>Action</th></tr></thead><tbody>${
+ products.map(p=>`<tr><td><b>${esc(p.name)}</b><br><span class="meta">${esc(p.id)}</span></td><td>${esc(p.brand||"-")}</td><td>${esc(p.product_type||"-")}</td><td>RM ${Number(p.price||0).toFixed(2)}</td><td><button class="btn" onclick="openStockModal('${escAttr(p.id)}')">+ Stock</button></td></tr>`).join("")
+ }</tbody></table>`
+}
+function renderMovements(){
+ const el=document.getElementById("movementTable");
+ if(!movements.length){el.innerHTML='<div class="empty">No stock movements yet.</div>';return}
+ el.innerHTML=`<table><thead><tr><th>Date</th><th>Product / Size</th><th>Change</th></tr></thead><tbody>${
+ movements.map(m=>{const s=stock.find(x=>x.stock_id===m.stock_id);const p=s?products.find(x=>x.id===s.product_id):null;
+ return `<tr><td>${new Date(m.created_at).toLocaleString()}</td><td>${esc(p?.name||s?.product_id||"-")} ${s?"• "+esc(s.size):""}</td><td style="font-weight:800;color:${m.change>=0?'#22c55e':'#ef4444'}">${m.change>=0?"+":""}${m.change}</td></tr>`}).join("")
+ }</tbody></table>`
+}
+function showTab(tab){
+ document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));
+ ["catalogue","movements","products"].forEach(x=>document.getElementById(x).hidden=x!==tab);
+ if(tab==="movements")renderMovements();if(tab==="products")renderProducts();
+}
+function openProductModal(){
+ document.getElementById("modal").classList.add("show");
+ ["pId","pName","pBrand","pType","pImage"].forEach(x=>document.getElementById(x).value="");
+ document.getElementById("pPrice").value=0;
+}
+function closeModal(){document.getElementById("modal").classList.remove("show")}
+async function saveProduct(e){
+ e.preventDefault();
+ const id=document.getElementById("pId").value.trim();
+ try{
+   await api("/products",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({
+     id,name:document.getElementById("pName").value.trim(),brand:document.getElementById("pBrand").value.trim(),
+     product_type:document.getElementById("pType").value.trim(),price:Number(document.getElementById("pPrice").value)||0,
+     image_url:document.getElementById("pImage").value.trim()||null,active:true
+   })});
+   closeModal();toast("Product added");await loadAll();
+ }catch(e){console.error(e);toast("Could not add product")}
+}
+function openStockModal(pid){
+ stockTarget=pid;const p=products.find(x=>x.id===pid);
+ document.getElementById("stockProduct").textContent=p?p.name:pid;
+ document.getElementById("sQty").value=1;document.getElementById("stockModal").classList.add("show");
+}
+function closeStockModal(){document.getElementById("stockModal").classList.remove("show");stockTarget=null}
+async function addStock(){
+ if(!stockTarget)return;
+ const size=document.getElementById("sSize").value, amount=Number(document.getElementById("sQty").value);
+ if(!amount||amount<1)return toast("Enter a quantity");
+ try{
+   let s=stock.find(x=>x.product_id===stockTarget&&x.size===size);
+   if(!s){
+     const sid=stockTarget+"-"+size.replace(/[^A-Za-z0-9]/g,"");
+     await api("/stock",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({stock_id:sid,product_id:stockTarget,size,quantity:amount})});
+     await api("/stock_movements",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({stock_id:sid,change:amount})});
+   }else{
+     await api("/stock?stock_id=eq."+encodeURIComponent(s.stock_id),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({quantity:Number(s.quantity||0)+amount})});
+     await api("/stock_movements",{method:"POST",headers:{"Prefer":"return=minimal"},body:JSON.stringify({stock_id:s.stock_id,change:amount})});
+   }
+   closeStockModal();toast("Stock increased");await loadAll();
+ }catch(e){console.error(e);toast("Could not update stock")}
+}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.style.display="block";clearTimeout(window.tt);window.tt=setTimeout(()=>e.style.display="none",2200)}
+function esc(v){return String(v??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+function escAttr(v){return esc(v).replace(/`/g,"&#96;")}
+loadAll();
+</script>
+</body>
+</html>
